@@ -5,7 +5,7 @@ import {
 import { firebaseConfig } from "./config.js";
 
 /* ------------------------------------------------------------------ *
- * Tacit: decisioni di gruppo all'unanimità, in segreto.
+ * Hush: decisioni di gruppo all'unanimità, in segreto.
  *
  * Struttura dati (Firebase Realtime Database):
  *   groups/{gid}/name
@@ -19,7 +19,7 @@ import { firebaseConfig } from "./config.js";
  * C'è unanimità quando esiste il codice di ogni partecipante.
  * ------------------------------------------------------------------ */
 
-const APP = "Tacit";
+const APP = "Hush";
 const EXPIRE_MS = 24 * 3600e3;          // gli eventi spariscono (con i voti) 24 h dopo l'orario
 const DEFAULT_OPTIONS = [
   { emoji: "🚫", label: "Annulliamo" },
@@ -41,8 +41,8 @@ const S = { r: { v: "home" }, rendered: false, token: 0, modalOpen: false };
 
 /* ---------------- memoria locale (solo su questo telefono) ---------------- */
 
-const LS_GROUPS = "tacit.groups";
-const LS_SEEN = "tacit.seen";
+const LS_GROUPS = "hush.groups";
+const LS_SEEN = "hush.seen";
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 const myGroups = () => load(LS_GROUPS, {});
@@ -75,7 +75,7 @@ function rid(n) {
 
 const keyCache = new Map();
 async function voteKey(gid, eid, oid, mid) {
-  const s = `tacit|${gid}|${eid}|${oid}|${mid}`;
+  const s = `hush|${gid}|${eid}|${oid}|${mid}`;
   if (keyCache.has(s)) return keyCache.get(s);
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   const k = [...new Uint8Array(buf)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");

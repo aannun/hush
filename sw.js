@@ -1,6 +1,6 @@
 // Service worker minimo: serve solo a far aprire l'app anche con rete scarsa.
 // Prima prova la rete (così gli aggiornamenti arrivano subito), poi la copia salvata.
-const CACHE = "tacit-v1";
+const CACHE = "hush-v1";
 const ASSETS = ["./", "./index.html", "./style.css", "./app.js", "./config.js",
   "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png"];
 

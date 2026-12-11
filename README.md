@@ -1,4 +1,4 @@
-# 🤫 Tacit
+# 🤫 Hush
 
 Decisioni di gruppo all'unanimità, in segreto.
 
@@ -31,18 +31,18 @@ Non c'è nessun server da scrivere o mantenere.
 
 ### 2. Pubblica su GitHub Pages
 
-1. Crea un repository su GitHub, ad esempio `tacit`. Può essere pubblico.
+1. Crea un repository su GitHub, ad esempio `hush`. Può essere pubblico.
 2. Carica tutti i file di questa cartella:
    ```bash
    git init
    git add .
-   git commit -m "Tacit"
+   git commit -m "Hush"
    git branch -M main
-   git remote add origin https://github.com/TUO-UTENTE/tacit.git
+   git remote add origin https://github.com/TUO-UTENTE/hush.git
    git push -u origin main
    ```
 3. Su GitHub apri **Settings → Pages**, scegli **Source: Deploy from a branch**, branch `main`, cartella `/ (root)`, poi **Save**.
-4. Dopo un minuto l'app è su `https://TUO-UTENTE.github.io/tacit/`.
+4. Dopo un minuto l'app è su `https://TUO-UTENTE.github.io/hush/`.
 
 ### 3. Usala
 
@@ -87,4 +87,4 @@ Altre cose utili da sapere:
 | `database.rules.json` | Regole di accesso da incollare in Firebase |
 | `manifest.webmanifest`, `sw.js`, `icon*` | Servono per "Aggiungi a schermata Home" |
 
-Per cambiare nome all'app basta sostituire "Tacit" in `index.html`, `manifest.webmanifest` e nella costante `APP` in `app.js`.
+Per cambiare nome all'app basta sostituire "Hush" in `index.html`, `manifest.webmanifest` e nella costante `APP` in `app.js`.
