@@ -1,6 +1,6 @@
 // Service worker: fa aprire l'app anche con rete scarsa e mostra le notifiche push.
 // Per i file prova prima la rete (così gli aggiornamenti arrivano subito), poi la copia salvata.
-const CACHE = "hush-v3";
+const CACHE = "hush-v4";
 const ASSETS = ["./", "./index.html", "./style.css", "./app.js", "./config.js",
   "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png"];
 

@@ -12,6 +12,6 @@ export const firebaseConfig = {
 
 // Notifiche push (vedi push/README.md). Se server è vuoto, le notifiche sono spente.
 export const pushConfig = {
-  server: "",
+  server: "https://hush-push.aannun.workers.dev",
   vapidPublicKey: "BJM-WS3fbokvUfbxwG6bez_LiYsP5zGEzsXNvIjrrSDGyzL70kfHA0iw6ReoB8Yy8e1kVn39qLJyCICs7cY4LbU",
 };
