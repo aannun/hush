@@ -1,0 +1,12 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "groups": {
+      "$gid": {
+        ".read": "$gid.length >= 16",
+        ".write": "$gid.length >= 16"
+      }
+    }
+  }
+}
