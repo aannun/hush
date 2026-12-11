@@ -50,6 +50,12 @@ Non c'è nessun server da scrivere o mantenere.
 2. Ognuno apre il link e scrive il suo nome. Non serve nessun account.
 3. Facoltativo: dal menu del browser scegli **Aggiungi a schermata Home**, così si apre come un'app.
 
+**Su iPhone l'app nella schermata Home e Safari non condividono i dati**, e i link si aprono sempre in Safari.
+Per usare l'app:
+1. Copia il link d'invito da WhatsApp. Se il gruppo l'avevi già aperto in Safari, premi **Copia link del gruppo** in fondo alla pagina del gruppo.
+2. Apri Hush dalla schermata Home e premi **📋 Incolla link**.
+3. Se eri già nel gruppo, scegli il tuo nome in "Sei già nel gruppo?".
+
 ### Provarla sul computer
 
 Il codice deve essere servito da un indirizzo `http://localhost`: aprire direttamente il file `index.html` non funziona.

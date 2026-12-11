@@ -104,6 +104,20 @@ function toast(msg) {
 
 const inviteUrl = (gid) => `${location.origin}${location.pathname}#/join/${gid}`;
 
+// Aperta dalla schermata Home? Su iPhone l'app e Safari hanno memorie separate
+// e i link si aprono sempre in Safari: per entrare dall'app si incolla il link.
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+function joinFromText(t) {
+  const m = String(t || "").match(/(?:join|g)\/([a-z0-9]{16,40})/) || String(t || "").trim().match(/^([a-z0-9]{16,40})$/);
+  if (!m) { toast("Non sembra un link di Hush"); return; }
+  go(`#/join/${m[1]}`);
+}
+
+const appHint = (gid) => standalone ? "" : `<div class="card"><strong>📱 Usi Hush dalla schermata Home?</strong>
+  <p class="muted">I link si aprono sempre nel browser. Copia il link del gruppo, apri Hush dalla schermata Home e incollalo lì.</p>
+  <button class="btn ghost" data-act="copylink" data-gid="${gid}">Copia link del gruppo</button></div>`;
+
 /* ---------------- dati in tempo reale ---------------- */
 
 function ensureSub(gid) {
@@ -116,7 +130,7 @@ function ensureSub(gid) {
 
 function onData(gid) {
   const r = S.r;
-  if (r.v === "home" || (r.gid === gid && (!FORM_VIEWS.has(r.v) || !S.rendered))) render();
+  if (r.gid === gid && (!FORM_VIEWS.has(r.v) || !S.rendered)) render();
   housekeeping(gid);
 }
 
@@ -273,8 +287,16 @@ function viewHome() {
     <p class="muted">Ognuno esprime in segreto cosa vorrebbe fare. Se lo vogliono tutti, la decisione compare. Altrimenti nessuno saprà mai niente.</p>
     ${gs.length
       ? gs.map(([gid, g]) => `<a class="card" href="#/g/${gid}"><div class="ev-title">${esc(g.name || "Gruppo")}</div></a>`).join("")
-      : `<div class="card muted">Non sei ancora in nessun gruppo. Creane uno, oppure apri il link d'invito che ti hanno mandato.</div>`}
-    <a class="btn" href="#/create">+ Crea un gruppo</a>`;
+      : `<div class="card muted">Non sei ancora in nessun gruppo. Creane uno, oppure entra con il link d'invito che ti hanno mandato.</div>`}
+    <a class="btn" href="#/create">+ Crea un gruppo</a>
+    <div class="card" style="margin-top:20px"><strong>Hai un link d'invito?</strong>
+      <p class="muted">Copialo (da WhatsApp o dal browser) e incollalo qui.</p>
+      ${navigator.clipboard?.readText ? `<button class="btn" data-act="pastelink">📋 Incolla link</button>` : ""}
+      <form data-form="paste">
+        <input type="text" name="link" placeholder="…oppure incollalo qui" autocomplete="off" autocapitalize="off" style="margin-top:10px">
+        <button class="btn ghost" type="submit">Entra</button>
+      </form>
+    </div>`;
 }
 
 function viewCreate() {
@@ -305,7 +327,8 @@ function viewJoin(d) {
     ${ms.length ? `<div class="card"><strong>Sei già nel gruppo?</strong>
       <p class="muted">Se hai cambiato telefono o browser, scegli il tuo nome.</p>
       ${ms.map(([m, x]) => `<button class="btn ghost" data-act="claim" data-mid="${esc(m)}">${esc(x.name)}</button>`).join("")}
-    </div>` : ""}`;
+    </div>` : ""}
+    ${appHint(S.r.gid)}`;
 }
 
 function viewGroup(gid, d, mid) {
@@ -327,7 +350,8 @@ function viewGroup(gid, d, mid) {
         ${dec.length ? `<div class="badge">Deciso: ${dec.map(esc).join(", ")}</div>` : ""}
       </a>`;
     }).join("") : `<div class="card muted">Nessun evento in programma.</div>`}
-    <a class="btn" href="#/g/${gid}/new">+ Nuovo evento</a>`;
+    <a class="btn" href="#/g/${gid}/new">+ Nuovo evento</a>
+    <div style="margin-top:28px">${appHint(gid)}</div>`;
 }
 
 async function viewEvent(gid, eid, d, mid) {
@@ -428,6 +452,9 @@ document.addEventListener("submit", async (ev) => {
   btn.disabled = true;
   try {
     switch (f.dataset.form) {
+      case "paste":
+        joinFromText(txt("link"));
+        break;
       case "create": {
         const newGid = rid(20), mid = rid(10), now = Date.now();
         const options = {};
@@ -513,6 +540,17 @@ document.addEventListener("click", async (ev) => {
         }
         break;
       }
+      case "pastelink": {
+        let t = "";
+        try { t = await navigator.clipboard.readText(); } catch { /* permesso negato */ }
+        if (t) joinFromText(t);
+        else toast("Non riesco a leggere gli appunti: incolla il link nel campo");
+        break;
+      }
+      case "copylink":
+        await navigator.clipboard.writeText(inviteUrl(b.dataset.gid));
+        toast("Link copiato: ora apri Hush e incollalo");
+        break;
       case "addopt": {
         document.getElementById("opts").insertAdjacentHTML("beforeend", optRow());
         document.querySelector("#opts .opt-row:last-child [name=label]").focus();
