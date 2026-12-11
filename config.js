@@ -9,3 +9,9 @@ export const firebaseConfig = {
   messagingSenderId: "1006010824051",
   appId: "1:1006010824051:web:defb901b9f79a93d5d4106",
 };
+
+// Notifiche push (vedi push/README.md). Se server è vuoto, le notifiche sono spente.
+export const pushConfig = {
+  server: "",
+  vapidPublicKey: "BJM-WS3fbokvUfbxwG6bez_LiYsP5zGEzsXNvIjrrSDGyzL70kfHA0iw6ReoB8Yy8e1kVn39qLJyCICs7cY4LbU",
+};

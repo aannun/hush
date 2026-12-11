@@ -1,6 +1,6 @@
-// Service worker minimo: serve solo a far aprire l'app anche con rete scarsa.
-// Prima prova la rete (così gli aggiornamenti arrivano subito), poi la copia salvata.
-const CACHE = "hush-v2";
+// Service worker: fa aprire l'app anche con rete scarsa e mostra le notifiche push.
+// Per i file prova prima la rete (così gli aggiornamenti arrivano subito), poi la copia salvata.
+const CACHE = "hush-v3";
 const ASSETS = ["./", "./index.html", "./style.css", "./app.js", "./config.js",
   "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png"];
 
@@ -26,4 +26,31 @@ self.addEventListener("fetch", (e) => {
       })
       .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
+});
+
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { /* messaggio non leggibile */ }
+  e.waitUntil(self.registration.showNotification(d.title || "Hush", {
+    body: d.body || "",
+    icon: "icon-192.png",
+    badge: "icon-192.png",
+    tag: d.tag || undefined,
+    data: { url: d.url || "" },
+  }));
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const hash = e.notification.data?.url || "";
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    if (wins.length) {
+      const w = wins[0];
+      await w.focus();
+      w.postMessage({ hushUrl: hash });
+      return;
+    }
+    await self.clients.openWindow(new URL("./" + hash, self.registration.scope).href);
+  })());
 });

@@ -2,14 +2,14 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import {
   getDatabase, ref, onValue, set, update, remove, runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { firebaseConfig } from "./config.js";
+import { firebaseConfig, pushConfig } from "./config.js";
 
 /* ------------------------------------------------------------------ *
  * Hush: decisioni di gruppo all'unanimità, in segreto.
  *
  * Struttura dati (Firebase Realtime Database):
  *   groups/{gid}/name
- *   groups/{gid}/members/{mid}            { name, joinedAt }
+ *   groups/{gid}/members/{mid}            { name, joinedAt, push:{deviceId: subscription} }
  *   groups/{gid}/options/{oid}            { emoji, label, order }
  *   groups/{gid}/events/{eid}             { title, when, participants:{mid:true},
  *                                           createdBy, createdAt, decided:{oid:ts} }
@@ -114,6 +114,113 @@ function joinFromText(t) {
   go(`#/join/${m[1]}`);
 }
 
+/* ---------------- notifiche push ---------------- *
+ * Ogni telefono salva la sua "sottoscrizione" sotto il proprio membro.
+ * Chi crea un evento o completa l'unanimità chiede al worker (push/) di avvisare gli altri.
+ * Le notifiche non dicono mai nulla dei voti dei singoli. */
+
+const LS_PUSH = "hush.push";   // { deviceId, sub }
+const pushServer = (pushConfig?.server || "").replace(/\/$/, "");
+const pushSupported = !!pushServer && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const pushState = () => load(LS_PUSH, {});
+const deviceId = (() => {
+  const p = pushState();
+  if (!p.deviceId) { p.deviceId = rid(10); save(LS_PUSH, p); }
+  return p.deviceId;
+})();
+
+function b64uToBytes(s) {
+  s = s.replace(/-/g, "+").replace(/_/g, "/");
+  while (s.length % 4) s += "=";
+  return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+}
+
+async function enablePush() {
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") { toast("Notifiche non permesse"); return; }
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription())
+    || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(pushConfig.vapidPublicKey) });
+  save(LS_PUSH, { deviceId, sub: sub.toJSON() });
+  for (const gid of Object.keys(myGroups())) housekeeping(gid);
+  toast("Notifiche attivate");
+}
+
+async function disablePush() {
+  const reg = await navigator.serviceWorker.ready;
+  await (await reg.pushManager.getSubscription())?.unsubscribe();
+  save(LS_PUSH, { deviceId });
+  await Promise.all(Object.keys(myGroups()).map((gid) => {
+    const mid = myMid(gid);
+    return mid && all[gid].members[mid].push?.[deviceId]
+      ? remove(ref(db, `groups/${gid}/members/${mid}/push/${deviceId}`)) : null;
+  }));
+}
+
+// All'avvio: la sottoscrizione può essere scaduta o cambiata.
+async function refreshPush() {
+  if (!pushSupported || !pushState().sub) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    save(LS_PUSH, sub && Notification.permission === "granted" ? { deviceId, sub: sub.toJSON() } : { deviceId });
+    for (const gid of Object.keys(myGroups())) housekeeping(gid);
+    if (S.r.v === "home") render();
+  } catch (err) {
+    console.warn(err);
+  }
+}
+
+async function syncMyPush(gid, d, mid) {
+  const mine = pushState().sub;
+  const stored = d.members[mid].push?.[deviceId];
+  const r = ref(db, `groups/${gid}/members/${mid}/push/${deviceId}`);
+  if (mine && stored?.endpoint !== mine.endpoint) await set(r, mine);
+  else if (!mine && stored) await remove(r);
+}
+
+async function notify(gid, mids, payload) {
+  const d = all[gid];
+  if (!pushServer || !d) return;
+  const list = [];
+  for (const m of mids) {
+    for (const [dev, s] of Object.entries(d.members?.[m]?.push || {})) list.push({ m, dev, s });
+  }
+  if (!list.length) return;
+  try {
+    const res = await fetch(`${pushServer}/send`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subs: list.map((x) => x.s), payload }),
+    });
+    const out = await res.json();
+    const gone = new Set(out.gone || []);
+    const upd = {};
+    for (const x of list) if (gone.has(x.s.endpoint)) upd[`members/${x.m}/push/${x.dev}`] = null;
+    if (Object.keys(upd).length) await update(ref(db, `groups/${gid}`), upd);
+  } catch (err) {
+    console.warn("Notifica non inviata", err);
+  }
+}
+
+function pushCard() {
+  if (!pushServer) return "";
+  let inner;
+  if (!pushSupported) {
+    if (!(isIOS && !standalone)) return "";
+    inner = `<p class="muted">Su iPhone le notifiche funzionano solo se apri Hush dalla schermata Home.</p>`;
+  } else if (Notification.permission === "denied") {
+    inner = `<p class="muted">Le notifiche sono bloccate. Riattivale dalle impostazioni del telefono, alla voce Notifiche → Hush.</p>`;
+  } else if (pushState().sub && Notification.permission === "granted") {
+    inner = `<p class="muted">✓ Attive su questo telefono.</p><button class="btn ghost" data-act="pushoff">Disattiva</button>`;
+  } else {
+    inner = `<p class="muted">Ti avviso quando c'è un nuovo evento e quando siete tutti d'accordo. Sui voti dei singoli non arriva mai niente.</p>
+      <button class="btn" data-act="pushon">Attiva notifiche</button>`;
+  }
+  return `<div class="card" style="margin-top:20px"><strong>🔔 Notifiche</strong>${inner}</div>`;
+}
+
 const appHint = (gid) => standalone ? "" : `<div class="card"><strong>📱 Usi Hush dalla schermata Home?</strong>
   <p class="muted">I link si aprono sempre nel browser. Copia il link del gruppo, apri Hush dalla schermata Home e incollalo lì.</p>
   <button class="btn ghost" data-act="copylink" data-gid="${gid}">Copia link del gruppo</button></div>`;
@@ -154,6 +261,7 @@ async function hk(gid) {
 
   const g = myGroups();
   if (g[gid] && g[gid].name !== d.name) { g[gid].name = d.name; save(LS_GROUPS, g); }
+  if (pushSupported) await syncMyPush(gid, d, mid);
 
   const now = Date.now();
   const upd = {};
@@ -169,7 +277,18 @@ async function hk(gid) {
       if (e.decided?.[oid] || !d.options?.[oid]) continue;
       const keys = await Promise.all(parts.map((m) => voteKey(gid, eid, oid, m)));
       if (keys.every((k) => votes[k])) {
-        await runTransaction(ref(db, `groups/${gid}/events/${eid}/decided/${oid}`), (cur) => cur ?? Date.now());
+        // solo chi scrive davvero la decisione (committed) manda le notifiche
+        const res = await runTransaction(ref(db, `groups/${gid}/events/${eid}/decided/${oid}`),
+          (cur) => (cur == null ? Date.now() : undefined));
+        if (res.committed) {
+          const o = d.options[oid];
+          notify(gid, parts.filter((m) => m !== mid), {
+            title: "🤫 Siete tutti d'accordo!",
+            body: `${e.title}: ${o.emoji} ${o.label}`,
+            url: `#/g/${gid}/e/${eid}`,
+            tag: `${eid}-${oid}`,
+          });
+        }
       }
     }
   }
@@ -296,7 +415,8 @@ function viewHome() {
         <input type="text" name="link" placeholder="…oppure incollalo qui" autocomplete="off" autocapitalize="off" style="margin-top:10px">
         <button class="btn ghost" type="submit">Entra</button>
       </form>
-    </div>`;
+    </div>
+    ${pushCard()}`;
 }
 
 function viewCreate() {
@@ -489,6 +609,12 @@ document.addEventListener("submit", async (ev) => {
           await set(ref(db, `groups/${gid}/events/${newEid}`), {
             title: txt("title"), when, participants, createdBy: myMid(gid), createdAt: Date.now(),
           });
+          notify(gid, parts.filter((m) => m !== myMid(gid)), {
+            title: `📅 ${all[gid].name}`,
+            body: `Nuovo evento: ${txt("title")} · ${fmtDate(when)}`,
+            url: `#/g/${gid}/e/${newEid}`,
+            tag: newEid,
+          });
           go(`#/g/${gid}/e/${newEid}`);
         }
         break;
@@ -540,6 +666,15 @@ document.addEventListener("click", async (ev) => {
         }
         break;
       }
+      case "pushon":
+        b.disabled = true;
+        await enablePush();
+        render();
+        break;
+      case "pushoff":
+        await disablePush();
+        render();
+        break;
       case "pastelink": {
         let t = "";
         try { t = await navigator.clipboard.readText(); } catch { /* permesso negato */ }
@@ -601,5 +736,11 @@ document.addEventListener("click", async (ev) => {
 /* ---------------- avvio ---------------- */
 
 window.addEventListener("hashchange", route);
+// tocco su una notifica con l'app già aperta: il service worker dice dove andare
+navigator.serviceWorker?.addEventListener("message", (ev) => {
+  const h = ev.data?.hushUrl;
+  if (typeof h === "string" && h.startsWith("#/")) go(h);
+});
 for (const gid of Object.keys(myGroups())) ensureSub(gid);
 route();
+refreshPush();

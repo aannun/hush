@@ -1,0 +1,11 @@
+name = "hush-push"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+VAPID_SUBJECT = "https://aannun.github.io/hush/"
+VAPID_PUBLIC_KEY = "BJM-WS3fbokvUfbxwG6bez_LiYsP5zGEzsXNvIjrrSDGyzL70kfHA0iw6ReoB8Yy8e1kVn39qLJyCICs7cY4LbU"
+
+# Il segreto VAPID_PRIVATE_KEY si imposta con:
+#   npx wrangler secret put VAPID_PRIVATE_KEY
+# In locale (wrangler dev) viene letto da .dev.vars, che non va su GitHub.

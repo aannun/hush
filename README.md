@@ -81,7 +81,7 @@ Altre cose utili da sapere:
 - Le opzioni del gruppo si cambiano da ⚙️. Valgono per tutti gli eventi del gruppo.
 - Se cambi telefono, riapri il link d'invito e premi il tuo nome in "Sei già nel gruppo?".
 - Contano solo i partecipanti dell'evento. Se togli qualcuno dai partecipanti, l'unanimità si ricalcola su chi resta.
-- Il risultato compare quando qualcuno apre l'app. Non ci sono notifiche push.
+- **Notifiche push**: si attivano dalla pagina iniziale, con **🔔 Attiva notifiche**. Arrivano quando c'è un nuovo evento e quando siete tutti d'accordo. Su iPhone funzionano solo se apri Hush dalla schermata Home (iOS 16.4 o successivo). Le invia un piccolo servizio separato, descritto in [`push/README.md`](push/README.md).
 
 ## File
 
@@ -91,6 +91,7 @@ Altre cose utili da sapere:
 | `app.js` | Tutta la logica |
 | `config.js` | Dati del tuo database Firebase (**da compilare**) |
 | `database.rules.json` | Regole di accesso da incollare in Firebase |
-| `manifest.webmanifest`, `sw.js`, `icon*` | Servono per "Aggiungi a schermata Home" |
+| `manifest.webmanifest`, `sw.js`, `icon*` | Servono per "Aggiungi a schermata Home" e per mostrare le notifiche |
+| `push/` | Servizio che invia le notifiche (Cloudflare Worker) |
 
 Per cambiare nome all'app basta sostituire "Hush" in `index.html`, `manifest.webmanifest` e nella costante `APP` in `app.js`.
